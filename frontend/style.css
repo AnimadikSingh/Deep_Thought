@@ -204,6 +204,20 @@ body { font-family: var(--font); background: var(--bg-base); color: var(--text-p
 .tag-layer2 { background: var(--layer2-dim); color: var(--layer2); }
 .tag-layer1 { background: var(--bg-input); color: var(--text-muted); border: 1px solid var(--border); }
 .tag-dim { background: var(--bg-input); color: var(--text-secondary); border: 1px solid var(--border); }
+.tag-effort-system   { background: var(--layer2-dim); color: var(--layer2); border: 1px solid var(--layer2); }
+.tag-effort-personal { background: var(--bg-input); color: var(--text-muted); border: 1px solid var(--border); }
+.tag-no-initiative   { background: var(--negative-dim); color: var(--negative); border: 1px solid var(--negative); font-weight: 700; }
+
+/* ── KPI extra badges ── */
+.kpi-item-weak { opacity: 0.85; border-color: var(--negative) !important; }
+.kpi-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.kpi-strength-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
+.kpi-strength-strong   { background: var(--positive-dim); color: var(--positive); border: 1px solid var(--positive); }
+.kpi-strength-moderate { background: var(--neutral-dim); color: var(--neutral); border: 1px solid var(--neutral); }
+.kpi-strength-weak     { background: var(--negative-dim); color: var(--negative); border: 1px solid var(--negative); }
+.kpi-survive-badge { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+.survive-yes { background: var(--positive-dim); color: var(--positive); }
+.survive-no  { background: var(--negative-dim); color: var(--negative); }
 .evidence-interpretation { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
 
 /* ── KPI Grid ── */

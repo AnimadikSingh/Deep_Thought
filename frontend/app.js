@@ -322,15 +322,19 @@ function renderEvidence(evidence) {
   }
 
   list.innerHTML = evidence.map((e, i) => {
-    const signal = (e.signal || 'neutral').toLowerCase();
-    const layer  = (e.layer || 'layer1').toLowerCase();
-    const dim    = (e.dimension || '').toLowerCase();
+    const signal       = (e.signal || 'neutral').toLowerCase();
+    const layer        = (e.layer || 'layer1').toLowerCase();
+    const dim          = (e.dimension || '').toLowerCase();
+    const effortType   = (e.effortType || 'personal').toLowerCase();
+    const lacksInit    = e.lacksInitiative === true;
     return `
       <div class="evidence-item ${signal}" data-signal="${signal}" data-layer="${layer}" data-index="${i}">
         <p class="evidence-quote">${escapeHtml(e.quote || '')}</p>
         <div class="evidence-meta">
           <span class="evidence-tag tag-${signal}">${capitalise(signal)}</span>
           <span class="evidence-tag ${layer === 'layer2' ? 'tag-layer2' : 'tag-layer1'}">${layer === 'layer2' ? '🔧 Layer 2 — Systems' : 'Layer 1 — Execution'}</span>
+          <span class="evidence-tag ${effortType === 'system' ? 'tag-effort-system' : 'tag-effort-personal'}">${effortType === 'system' ? '✓ System effort' : '~ Personal effort'}</span>
+          ${lacksInit ? '<span class="evidence-tag tag-no-initiative">⚠ No Initiative</span>' : ''}
           ${dim ? `<span class="evidence-tag tag-dim">${formatDimension(dim)}</span>` : ''}
         </div>
         <p class="evidence-interpretation">${escapeHtml(e.interpretation || '')}</p>
@@ -357,12 +361,19 @@ function renderKpis(kpis) {
     return;
   }
   grid.innerHTML = kpis.map(k => {
-    const type  = (k.systemOrPersonal || 'personal').toLowerCase();
+    const type     = (k.systemOrPersonal || 'personal').toLowerCase();
+    const strength = (k.kpiStrength || 'moderate').toLowerCase();
+    const survives = k.survivesWithoutFellow === true;
+    const isWeak   = strength === 'weak';
     return `
-      <div class="kpi-item">
+      <div class="kpi-item ${isWeak ? 'kpi-item-weak' : ''}">
         <div class="kpi-header">
           <span class="kpi-name">${escapeHtml(k.kpi || k.kpiId || 'KPI')}</span>
           <span class="kpi-type-badge kpi-type-${type}">${type === 'system' ? '✓ System' : '~ Personal'}</span>
+        </div>
+        <div class="kpi-badges">
+          <span class="kpi-strength-badge kpi-strength-${strength}">${capitalise(strength)} signal</span>
+          <span class="kpi-survive-badge ${survives ? 'survive-yes' : 'survive-no'}">${survives ? '✓ Survives Fellow' : '✗ Stops with Fellow'}</span>
         </div>
         <p class="kpi-evidence">${escapeHtml(k.evidence || '')}</p>
         ${k.note ? `<p class="kpi-note">${escapeHtml(k.note)}</p>` : ''}

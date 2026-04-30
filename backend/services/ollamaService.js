@@ -2,6 +2,14 @@
  * ollamaService.js
  * Handles all communication with the local Ollama API.
  * Implements structured prompt engineering + robust JSON parsing with fallback.
+ *
+ * Prompt improvements (v2):
+ *  - Minimum 4 quotes enforced
+ *  - Both positive AND negative signals required
+ *  - lacksInitiative flag per evidence item
+ *  - effortType (personal vs system) per evidence item
+ *  - kpiStrength (strong/moderate/weak) with "weak or indirect mapping:" prefix
+ *  - survivesWithoutFellow boolean per KPI
  */
 
 const fetch = require('node-fetch');
@@ -11,15 +19,7 @@ const OLLAMA_URL = 'http://localhost:11434/api/generate';
 const DEFAULT_MODEL = process.env.OLLAMA_MODEL || 'llama3.2';
 
 // ─── Prompt Builder ────────────────────────────────────────────────────────────
-/**
- * Builds the analysis prompt. Design decision: single consolidated prompt
- * rather than multiple chained calls. Rationale: for a 10-minute intern
- * workflow, latency matters more than marginal output quality gains from
- * multi-turn prompting. We compensate by providing extremely detailed
- * instructions, explicit rubric data, and a strict JSON schema.
- */
 function buildAnalysisPrompt(transcript, fellowContext) {
-  // Serialize rubric levels for injection into prompt
   const rubricLevels = rubricData.rubric.bands
     .flatMap(b => b.levels)
     .map(l => `  Score ${l.score} — "${l.label}": ${l.description}. Signals: ${l.signals.join(', ')}.`)
@@ -37,19 +37,19 @@ function buildAnalysisPrompt(transcript, fellowContext) {
     ? `Fellow: ${fellowContext.name || 'Unknown'}, Tenure: ${fellowContext.tenure || 'Unknown'}, Placement goal: ${fellowContext.placement || 'Not specified'}`
     : 'Fellow context not provided.';
 
-  return `You are a performance analyst for DeepThought, a B2B consulting company that embeds early-career Fellows inside Indian manufacturing SMEs. Your job is to analyze supervisor feedback transcripts and produce a structured assessment for psychology interns to review.
+  return `You are a performance analyst for DeepThought, a B2B consulting company that embeds early-career Fellows inside Indian manufacturing SMEs. Analyze the supervisor transcript and produce a structured assessment for a psychology intern to review.
 
-CRITICAL INSTRUCTIONS — READ CAREFULLY:
-1. You must return ONLY valid JSON — no preamble, no explanation, no markdown code blocks.
-2. Your analysis must be grounded in evidence from the transcript. Do not invent or assume.
-3. The most important scoring rule: Score 6 = reliable executor of assigned tasks. Score 7 = independently identifies problems the supervisor didn't ask about. This boundary is critical — do not blur it.
+CORE RULES:
+1. Return ONLY valid JSON. No preamble, no explanation, no markdown code blocks.
+2. Ground every claim in the transcript. Do not invent or assume.
+3. Critical scoring rule: Score 6 = executes tasks assigned by others. Score 7 = independently identifies problems the supervisor did NOT ask about. Never blur this boundary.
 4. Watch for supervisor biases:
-   - Helpfulness bias: "She handles all my calls now" sounds great but is actually task absorption (score 5-6), NOT systems building.
-   - Presence bias: "He's always on the floor" is not evidence of systems building.
-   - Halo/horn effect: One strong story coloring the whole assessment.
-   - Recency bias: Supervisor remembering only the last 2 weeks.
-5. Distinguish Layer 1 (task execution: doing things, coordinating, attending meetings) from Layer 2 (systems building: creating trackers, SOPs, processes that run without the Fellow). A Fellow who only does Layer 1 should NOT score above 6 regardless of supervisor enthusiasm.
-6. The "Survivability Test": If the Fellow left tomorrow, would any system they built keep running without them? If no → task execution only (max score 6).
+   - Helpfulness bias: "He handles all my calls" is task absorption (5-6), not systems building.
+   - Presence bias: "She's always on the floor" is not systems building evidence.
+   - Halo/horn effect: One big story coloring the whole assessment.
+   - Recency bias: Supervisor only remembering the last 2 weeks.
+5. Layer 1 = task execution (doing, coordinating, attending). Layer 2 = systems building (trackers, SOPs, processes that outlive the Fellow). Only Layer 1 evidence = max score 6.
+6. Survivability test: If the Fellow left tomorrow, would any system they built keep running? No → task execution only (max score 6).
 
 FELLOW CONTEXT:
 ${fellowInfo}
@@ -57,48 +57,99 @@ ${fellowInfo}
 SCORING RUBRIC (1-10):
 ${rubricLevels}
 
-CRITICAL BOUNDARY — 6 vs 7:
-- Score 6 example: "He does everything I give him. I don't have to follow up. Very reliable." → Executes tasks defined by others.
-- Score 7 example: "She noticed that our rejection rate goes up on Mondays and started tracking why." → Identifies problems the supervisor hadn't articulated.
-The difference is INITIATIVE DIRECTION. A score 6 takes initiative within assigned scope. A score 7 EXPANDS the scope.
+CRITICAL BOUNDARY 6 vs 7:
+- Score 6: "He does everything I give him. Very reliable." → executes tasks defined by others.
+- Score 7: "She noticed our rejection rate goes up on Mondays and started tracking why." → independently expands scope.
+The difference is INITIATIVE DIRECTION. Score 6 = initiative within assigned scope. Score 7 = initiative that expands scope.
 
-ASSESSMENT DIMENSIONS (check all 4 in the transcript):
+ASSESSMENT DIMENSIONS — check all 4:
 ${dimensions}
 
-BUSINESS KPIs (map Fellow's work to these):
+BUSINESS KPIs — map Fellow's work to these only if transcript supports it:
 ${kpiList}
 
-SUPERVISOR TRANSCRIPT TO ANALYZE:
+═══════════════════════════════
+EVIDENCE EXTRACTION — MANDATORY RULES
+═══════════════════════════════
+
+RULE A — MINIMUM QUOTES:
+Extract at minimum 4 verbatim quotes from the transcript. For long transcripts extract 5-6. Use the supervisor's exact words, not summaries.
+
+RULE B — BALANCED SIGNALS (STRICTLY ENFORCED):
+You MUST include at least one "positive" AND at least one "negative" signal.
+- Returning all-positive evidence is FORBIDDEN even if the supervisor is enthusiastic.
+- Returning all-negative evidence is FORBIDDEN even if the supervisor is critical.
+- If the supervisor is uniformly positive: look for hedging ("he still needs to learn"), implicit gaps ("he does what I tell him" implies no independent initiative), or wishes ("I wish he would push back sometimes").
+- If the supervisor is uniformly critical: find the one thing they grudgingly acknowledge.
+
+RULE C — INITIATIVE FLAG:
+Set "lacksInitiative": true for each quote if any of these apply:
+  - Fellow only acts when told ("If I tell him, he does it")
+  - Fellow does not push back or suggest alternatives
+  - Fellow does not expand beyond what was asked
+  - Fellow waits for instructions rather than acting proactively
+Set "lacksInitiative": false ONLY when the quote shows the Fellow independently identifying a problem, proactively expanding scope, or acting before being asked.
+
+RULE D — EFFORT TYPE:
+Set "effortType" for each quote:
+  - "personal" — work only happens because the Fellow is physically doing it. Stops when Fellow leaves.
+  - "system" — Fellow created something (tracker, SOP, process, dashboard) that others use and that would continue without the Fellow.
+  Default to "personal" if unclear.
+  In interpretation: if effortType is "personal", you MUST write "Stops if Fellow leaves." somewhere in that sentence.
+  If effortType is "system", you MUST write "Continues without Fellow." somewhere in that sentence.
+
+═══════════════════════════════
+KPI MAPPING — MANDATORY RULES
+═══════════════════════════════
+
+RULE E — KPI STRENGTH:
+Set "kpiStrength" for each KPI:
+  - "strong" — transcript explicitly attributes a measurable outcome to the Fellow's specific action.
+  - "moderate" — improvement is mentioned but Fellow's specific contribution is implied not stated.
+  - "weak" — connection is indirect or inferred (Fellow's task touches this KPI area but no outcome is stated).
+  When kpiStrength is "weak", the "evidence" field MUST start with: "weak or indirect mapping:"
+
+RULE F — SURVIVABILITY:
+Set "survivesWithoutFellow": true ONLY if the KPI improvement is tied to a system/process the Fellow built that others now use. Set false if it depends on the Fellow personally doing the work.
+
+RULE G — NO FABRICATION:
+If the transcript has no evidence connecting to a KPI, do NOT include it. Return empty array if no KPIs are supported. Only map KPIs where the transcript explicitly mentions the Fellow's work affecting that business area.
+
+SUPERVISOR TRANSCRIPT:
 """
 ${transcript}
 """
 
-OUTPUT FORMAT — Return EXACTLY this JSON structure with no additional text:
+OUTPUT — Return EXACTLY this JSON with no text before or after:
 {
   "score": {
     "value": <integer 1-10>,
     "label": "<exact label from rubric>",
     "band": "<Need Attention|Productivity|Performance>",
-    "justification": "<2-3 sentences citing specific evidence from the transcript. Explicitly address: what Layer 1 vs Layer 2 evidence exists, and why this score and not one point higher or lower>",
+    "justification": "<2-3 sentences citing specific evidence. Must address: (1) what Layer 1 vs Layer 2 evidence exists, (2) whether any system survives without the Fellow, (3) why this score and not one higher or lower>",
     "confidence": "<low|medium|high>",
-    "biasWarnings": ["<list any supervisor biases detected, e.g., 'Helpfulness bias: supervisor praises task absorption as if it were systems work'>"]
+    "biasWarnings": ["<any supervisor bias detected with specific example from the transcript>"]
   },
   "evidence": [
     {
-      "quote": "<exact verbatim quote from transcript>",
+      "quote": "<exact verbatim quote — ARRAY MUST HAVE MINIMUM 4 ITEMS — MUST include at least 1 positive AND at least 1 negative>",
       "signal": "<positive|negative|neutral>",
       "dimension": "<execution|systems_building|kpi_impact|change_management>",
       "layer": "<layer1|layer2>",
-      "interpretation": "<1-2 sentence analysis of what this quote reveals, including any bias or misreading risk>"
+      "lacksInitiative": <true|false>,
+      "effortType": "<personal|system>",
+      "interpretation": "<1-2 sentences. If effortType=personal: include 'Stops if Fellow leaves.' If lacksInitiative=true: state explicitly what initiative signal is absent. If effortType=system: include 'Continues without Fellow.'>"
     }
   ],
   "kpiMapping": [
     {
       "kpi": "<kpi label>",
-      "kpiId": "<kpi id>",
-      "evidence": "<what in the transcript connects to this KPI>",
+      "kpiId": "<one of: lead_generation|lead_conversion|upselling|cross_selling|nps|pat|tat|quality>",
+      "evidence": "<transcript basis — if weak/indirect, start with 'weak or indirect mapping:'>",
+      "kpiStrength": "<strong|moderate|weak>",
       "systemOrPersonal": "<system|personal>",
-      "note": "<if personal, explain why this doesn't constitute a sustainable system>"
+      "survivesWithoutFellow": <true|false>,
+      "note": "<state whether improvement is tied to a Fellow-built system or personal effort. If personal, flag: improvement may not persist after Fellow leaves.>"
     }
   ],
   "gaps": [
@@ -106,30 +157,22 @@ OUTPUT FORMAT — Return EXACTLY this JSON structure with no additional text:
       "dimension": "<execution|systems_building|kpi_impact|change_management>",
       "dimensionLabel": "<human readable label>",
       "severity": "<critical|moderate|minor>",
-      "detail": "<what is missing and why it matters for a complete assessment>"
+      "detail": "<what is missing and why it matters>"
     }
   ],
   "followUpQuestions": [
     {
-      "question": "<specific question for the intern to ask in the next call>",
-      "targetGap": "<which dimension this targets>",
+      "question": "<specific question for intern to ask in next call>",
+      "targetGap": "<dimension this targets>",
       "lookingFor": "<what a strong vs weak answer would look like>"
     }
   ]
 }
 
-Remember: Return ONLY the JSON object. No text before or after. No markdown. No explanation.`;
+Return ONLY the JSON. No text before or after. No markdown.`;
 }
 
 // ─── JSON Parser with Fallback ──────────────────────────────────────────────
-/**
- * Parses LLM response text into structured JSON.
- * Challenge 2 approach: multi-layer extraction before giving up.
- *   Layer 1: Direct JSON.parse (succeeds ~70% of the time)
- *   Layer 2: Extract JSON from markdown code block  
- *   Layer 3: Find first { ... } block with regex
- *   Layer 4: Return partial error object so frontend can show what we got
- */
 function parseStructuredResponse(rawText) {
   const text = rawText.trim();
 
@@ -155,7 +198,7 @@ function parseStructuredResponse(rawText) {
     } catch (_) {}
   }
 
-  // Layer 4: Partial failure — return raw text so intern sees something
+  // Layer 4: Partial failure
   return {
     success: false,
     rawText: text,
@@ -165,10 +208,6 @@ function parseStructuredResponse(rawText) {
 }
 
 // ─── Validation ────────────────────────────────────────────────────────────
-/**
- * Validates that all required sections are present in the parsed output.
- * Fills in placeholder gaps if a section is missing — never silently drops data.
- */
 function validateAndFillGaps(parsed) {
   const result = { ...parsed };
 
@@ -188,21 +227,26 @@ function validateAndFillGaps(parsed) {
   if (!Array.isArray(result.gaps)) result.gaps = [];
   if (!Array.isArray(result.followUpQuestions)) result.followUpQuestions = [];
 
-  // Clamp score to valid range
+  // Clamp score
   if (result.score.value < 1 || result.score.value > 10) {
     result.score.value = Math.max(1, Math.min(10, result.score.value));
+  }
+
+  // Post-process: warn if evidence balance is missing
+  const signals = result.evidence.map(e => e.signal);
+  const hasPositive = signals.includes('positive');
+  const hasNegative = signals.includes('negative');
+  if (!hasPositive || !hasNegative) {
+    if (!result.score.biasWarnings) result.score.biasWarnings = [];
+    result.score.biasWarnings.push(
+      'Evidence balance warning: model did not return both positive and negative signals. Review evidence manually.'
+    );
   }
 
   return result;
 }
 
 // ─── Main Export ───────────────────────────────────────────────────────────
-/**
- * Primary analysis function called by the route handler.
- * @param {string} transcript - Raw supervisor transcript text
- * @param {object} fellowContext - Optional metadata about the Fellow
- * @param {string} model - Ollama model name (defaults to env var or llama3.2)
- */
 async function analyzeTranscript(transcript, fellowContext = null, model = DEFAULT_MODEL) {
   if (!transcript || transcript.trim().length < 50) {
     throw new Error('Transcript is too short. Please paste a real supervisor transcript.');
@@ -220,12 +264,12 @@ async function analyzeTranscript(transcript, fellowContext = null, model = DEFAU
         prompt,
         stream: false,
         options: {
-          temperature: 0.1,      // Low temperature for consistent structured output
+          temperature: 0.1,
           top_p: 0.9,
-          num_predict: 4096      // Enough tokens for full JSON response
+          num_predict: 4096
         }
       }),
-      timeout: 120000            // 2-minute timeout for larger models
+      timeout: 180000  // 3-min timeout; v2 prompt is longer
     });
 
     if (!response.ok) {
@@ -245,7 +289,6 @@ async function analyzeTranscript(transcript, fellowContext = null, model = DEFAU
   const parseResult = parseStructuredResponse(rawText);
 
   if (!parseResult.success) {
-    // Return partial result with raw text so intern still gets something
     return {
       parseError: true,
       errorMessage: parseResult.error,
@@ -266,9 +309,6 @@ async function analyzeTranscript(transcript, fellowContext = null, model = DEFAU
   return validated;
 }
 
-/**
- * Checks if Ollama is reachable and returns available models.
- */
 async function checkOllamaHealth() {
   try {
     const response = await fetch('http://localhost:11434/api/tags', { timeout: 5000 });
