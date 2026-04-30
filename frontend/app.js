@@ -1,11 +1,5 @@
-/**
- * app.js — Trinethra Frontend Logic
- * Handles: API communication, UI state, rendering results, evidence filtering
- */
-
 const API_BASE = 'http://localhost:3001/api';
 
-// ── DOM refs ──────────────────────────────────────────────────────────────
 const transcriptInput = document.getElementById('transcript-input');
 const analyzeBtn      = document.getElementById('analyze-btn');
 const charCount       = document.getElementById('char-count');
@@ -15,21 +9,16 @@ const sampleMenu      = document.getElementById('sample-menu');
 const modelSelect     = document.getElementById('model-select');
 const ollamaStatus    = document.getElementById('ollama-status');
 const modelBadge      = document.getElementById('model-badge');
-
 const inputSection    = document.getElementById('input-section');
 const loadingSection  = document.getElementById('loading-section');
 const resultsSection  = document.getElementById('results-section');
 const errorBanner     = document.getElementById('error-banner');
 const errorMessage    = document.getElementById('error-message');
 
-// ── State ─────────────────────────────────────────────────────────────────
-let lastResult        = null;
-let currentFilter     = 'all';
-let samplesData       = [];
+let lastResult  = null;
+let currentFilter = 'all';
+let samplesData = [];
 
-// ══════════════════════════════════════════════════════════════════════════
-// INITIALIZATION
-// ══════════════════════════════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', () => {
   checkOllamaHealth();
   loadSamples();
@@ -37,46 +26,37 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function setupEventListeners() {
-  // Transcript input
   transcriptInput.addEventListener('input', () => {
     const len = transcriptInput.value.trim().length;
     charCount.textContent = `${transcriptInput.value.length.toLocaleString()} characters`;
     analyzeBtn.disabled = len < 50;
   });
 
-  // Clear
   clearBtn.addEventListener('click', () => {
     transcriptInput.value = '';
     charCount.textContent = '0 characters';
     analyzeBtn.disabled = true;
   });
 
-  // Sample dropdown toggle
   sampleBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     sampleMenu.classList.toggle('hidden');
   });
   document.addEventListener('click', () => sampleMenu.classList.add('hidden'));
 
-  // Analyze button
   analyzeBtn.addEventListener('click', runAnalysis);
-
-  // New analysis
   document.getElementById('new-analysis-btn').addEventListener('click', showInputPanel);
 
-  // Copy JSON
   document.getElementById('copy-json-btn').addEventListener('click', () => {
     if (!lastResult) return;
     navigator.clipboard.writeText(JSON.stringify(lastResult, null, 2))
       .then(() => showToast('JSON copied to clipboard'));
   });
 
-  // Error dismiss
   document.getElementById('error-dismiss').addEventListener('click', () => {
     errorBanner.classList.add('hidden');
   });
 
-  // Evidence filter buttons
   document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -86,7 +66,6 @@ function setupEventListeners() {
     });
   });
 
-  // Score override slider
   const slider = document.getElementById('score-override-input');
   const overrideDisplay = document.getElementById('score-override-display');
   slider.addEventListener('input', () => {
@@ -101,21 +80,15 @@ function setupEventListeners() {
   });
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// HEALTH CHECK
-// ══════════════════════════════════════════════════════════════════════════
 async function checkOllamaHealth() {
   try {
     const res  = await fetch(`${API_BASE}/health`);
     const data = await res.json();
-
     if (data.ollama === 'connected') {
       ollamaStatus.className = 'status-badge status-connected';
       ollamaStatus.querySelector('.status-text').textContent = 'Ollama connected';
       modelBadge.textContent = data.defaultModel;
       modelBadge.classList.remove('hidden');
-
-      // Populate model select with available models
       if (data.availableModels && data.availableModels.length > 0) {
         populateModelSelect(data.availableModels);
       }
@@ -140,19 +113,14 @@ function populateModelSelect(models) {
     if (m === currentVal || m.startsWith(currentVal)) opt.selected = true;
     select.appendChild(opt);
   });
-  // Fallback if none matched
   if (!select.value) select.value = models[0];
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// SAMPLE TRANSCRIPTS
-// ══════════════════════════════════════════════════════════════════════════
 async function loadSamples() {
   try {
     const res  = await fetch(`${API_BASE}/samples`);
     const data = await res.json();
     samplesData = data.samples || [];
-
     sampleMenu.innerHTML = '';
     samplesData.forEach(s => {
       const item = document.createElement('div');
@@ -166,10 +134,8 @@ async function loadSamples() {
         charCount.textContent = `${s.transcript.length.toLocaleString()} characters`;
         analyzeBtn.disabled = false;
         sampleMenu.classList.add('hidden');
-        // Pre-fill fellow context
-        document.getElementById('fellow-name').value    = s.fellowName || '';
-        document.getElementById('fellow-tenure').value  = s.tenure || '';
-        // Scroll to textarea
+        document.getElementById('fellow-name').value   = s.fellowName || '';
+        document.getElementById('fellow-tenure').value = s.tenure || '';
         transcriptInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
         transcriptInput.focus();
       });
@@ -180,9 +146,6 @@ async function loadSamples() {
   }
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// ANALYSIS
-// ══════════════════════════════════════════════════════════════════════════
 async function runAnalysis() {
   const transcript = transcriptInput.value.trim();
   if (transcript.length < 50) return;
@@ -194,10 +157,8 @@ async function runAnalysis() {
   };
   const model = modelSelect.value;
 
-  // UI: loading state
   showLoading();
 
-  // Animate loading steps
   const steps = ['step-send', 'step-extract', 'step-score', 'step-gaps'];
   const stepIntervals = [0, 4000, 10000, 18000];
   const timers = steps.map((id, i) =>
@@ -228,7 +189,6 @@ async function runAnalysis() {
     const data = await res.json();
     lastResult = data.result;
     renderResults(lastResult);
-
   } catch (err) {
     timers.forEach(t => clearTimeout(t));
     showError('Analysis Failed', err.message || 'Unexpected error. Check console.');
@@ -236,15 +196,10 @@ async function runAnalysis() {
   }
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// RENDER RESULTS
-// ══════════════════════════════════════════════════════════════════════════
 function renderResults(result) {
-  // Model used
   document.getElementById('model-used-badge').textContent =
     result.modelUsed ? `Analyzed with: ${result.modelUsed}` : '';
 
-  // Parse error banner
   const parseBanner = document.getElementById('parse-error-banner');
   if (result.parseError) {
     parseBanner.classList.remove('hidden');
@@ -260,28 +215,22 @@ function renderResults(result) {
   renderKpis(result.kpiMapping || []);
   renderGaps(result.gaps || []);
   renderQuestions(result.followUpQuestions || []);
-
   showResults();
 }
 
-// ── Score ─────────────────────────────────────────────────────────────────
 function renderScore(score) {
   const val = score.value || 0;
   document.getElementById('score-number').textContent = val || '–';
 
   const rubric = getRubricLabel(val);
-  document.getElementById('score-label').textContent   = score.label || rubric.label;
+  document.getElementById('score-label').textContent  = score.label || rubric.label;
   const bandEl = document.getElementById('score-band');
-  bandEl.textContent  = score.band || rubric.band;
-  bandEl.className    = `score-band-badge ${rubric.bandClass}`;
+  bandEl.textContent = score.band || rubric.band;
+  bandEl.className   = `score-band-badge ${rubric.bandClass}`;
 
-  const conf = score.confidence || 'medium';
-  document.getElementById('score-confidence').textContent = `Confidence: ${conf}`;
+  document.getElementById('score-confidence').textContent = `Confidence: ${score.confidence || 'medium'}`;
+  document.getElementById('score-justification').textContent = score.justification || 'No justification provided.';
 
-  document.getElementById('score-justification').textContent =
-    score.justification || 'No justification provided.';
-
-  // Bias warnings
   const biasSection = document.getElementById('bias-warnings-section');
   const biasList    = document.getElementById('bias-warnings-list');
   const warnings = score.biasWarnings || [];
@@ -292,10 +241,8 @@ function renderScore(score) {
     biasSection.classList.add('hidden');
   }
 
-  // Gauge animation
   updateGauge(val);
 
-  // Override slider
   const slider = document.getElementById('score-override-input');
   slider.value = val;
   document.getElementById('score-override-display').textContent = val;
@@ -306,27 +253,23 @@ function updateGauge(val) {
   const circumference = 314;
   const pct = Math.max(0, Math.min(10, val)) / 10;
   arc.style.strokeDashoffset = circumference - pct * circumference;
-
-  // Color by band
   if (val <= 3) arc.style.stroke = 'var(--score-low)';
   else if (val <= 6) arc.style.stroke = 'var(--score-mid)';
   else arc.style.stroke = 'var(--score-high)';
 }
 
-// ── Evidence ──────────────────────────────────────────────────────────────
 function renderEvidence(evidence) {
   const list = document.getElementById('evidence-list');
   if (!evidence.length) {
     list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">No evidence items extracted.</p>';
     return;
   }
-
   list.innerHTML = evidence.map((e, i) => {
-    const signal       = (e.signal || 'neutral').toLowerCase();
-    const layer        = (e.layer || 'layer1').toLowerCase();
-    const dim          = (e.dimension || '').toLowerCase();
-    const effortType   = (e.effortType || 'personal').toLowerCase();
-    const lacksInit    = e.lacksInitiative === true;
+    const signal     = (e.signal || 'neutral').toLowerCase();
+    const layer      = (e.layer || 'layer1').toLowerCase();
+    const dim        = (e.dimension || '').toLowerCase();
+    const effortType = (e.effortType || 'personal').toLowerCase();
+    const lacksInit  = e.lacksInitiative === true;
     return `
       <div class="evidence-item ${signal}" data-signal="${signal}" data-layer="${layer}" data-index="${i}">
         <p class="evidence-quote">${escapeHtml(e.quote || '')}</p>
@@ -353,7 +296,6 @@ function filterEvidence(filter) {
   });
 }
 
-// ── KPI Mapping ───────────────────────────────────────────────────────────
 function renderKpis(kpis) {
   const grid = document.getElementById('kpi-list');
   if (!kpis.length) {
@@ -381,7 +323,6 @@ function renderKpis(kpis) {
   }).join('');
 }
 
-// ── Gaps ──────────────────────────────────────────────────────────────────
 function renderGaps(gaps) {
   const list = document.getElementById('gaps-list');
   if (!gaps.length) {
@@ -389,7 +330,7 @@ function renderGaps(gaps) {
     return;
   }
   list.innerHTML = gaps.map(g => {
-    const sev = (g.severity || 'moderate').toLowerCase();
+    const sev  = (g.severity || 'moderate').toLowerCase();
     const icon = sev === 'critical' ? '🔴' : sev === 'moderate' ? '🟡' : '⚪';
     return `
       <div class="gap-item gap-${sev}">
@@ -403,7 +344,6 @@ function renderGaps(gaps) {
   }).join('');
 }
 
-// ── Follow-up Questions ───────────────────────────────────────────────────
 function renderQuestions(questions) {
   const list = document.getElementById('questions-list');
   if (!questions.length) {
@@ -421,14 +361,10 @@ function renderQuestions(questions) {
     </div>`).join('');
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// UI STATE MANAGEMENT
-// ══════════════════════════════════════════════════════════════════════════
 function showLoading() {
   inputSection.classList.add('hidden');
   loadingSection.classList.remove('hidden');
   resultsSection.classList.add('hidden');
-  // Reset steps
   ['step-send','step-extract','step-score','step-gaps'].forEach((id, i) => {
     document.getElementById(id).className = i === 0 ? 'loading-step active' : 'loading-step';
   });
@@ -450,7 +386,7 @@ function showInputPanel() {
 }
 
 function showError(title, msg) {
-  document.getElementById('error-title').textContent   = title;
+  document.getElementById('error-title').textContent = title;
   errorMessage.textContent = msg;
   errorBanner.classList.remove('hidden');
   setTimeout(() => errorBanner.classList.add('hidden'), 10000);
@@ -464,9 +400,6 @@ function showToast(msg) {
   setTimeout(() => t.remove(), 2500);
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// UTILITIES
-// ══════════════════════════════════════════════════════════════════════════
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -481,24 +414,24 @@ function capitalise(str) {
 
 function formatDimension(dim) {
   const map = {
-    execution:        'Driving Execution',
-    systems_building: 'Systems Building',
-    kpi_impact:       'KPI Impact',
-    change_management:'Change Management',
-    problem_identification: 'Problem Identification'
+    execution:             'Driving Execution',
+    systems_building:      'Systems Building',
+    kpi_impact:            'KPI Impact',
+    change_management:     'Change Management',
+    problem_identification:'Problem Identification'
   };
   return map[dim] || capitalise(dim.replace(/_/g, ' '));
 }
 
 function getRubricLabel(score) {
-  if (score >= 10) return { label: 'Exceptional Performer',      band: 'Performance',    bandClass: 'band-performance' };
+  if (score >= 10) return { label: 'Exceptional Performer',       band: 'Performance',    bandClass: 'band-performance' };
   if (score >= 9)  return { label: 'Innovative and Experimental', band: 'Performance',    bandClass: 'band-performance' };
-  if (score >= 8)  return { label: 'Problem Solver',             band: 'Performance',    bandClass: 'band-performance' };
-  if (score >= 7)  return { label: 'Problem Identifier',         band: 'Performance',    bandClass: 'band-performance' };
-  if (score >= 6)  return { label: 'Reliable and Productive',    band: 'Productivity',   bandClass: 'band-productivity' };
-  if (score >= 5)  return { label: 'Consistent Performer',       band: 'Productivity',   bandClass: 'band-productivity' };
-  if (score >= 4)  return { label: 'Careless and Inconsistent',  band: 'Productivity',   bandClass: 'band-productivity' };
-  if (score >= 3)  return { label: 'Motivated but Directionless',band: 'Need Attention', bandClass: 'band-need' };
-  if (score >= 2)  return { label: 'Lacks Discipline',           band: 'Need Attention', bandClass: 'band-need' };
-  return           { label: 'Not Interested',                    band: 'Need Attention', bandClass: 'band-need' };
+  if (score >= 8)  return { label: 'Problem Solver',              band: 'Performance',    bandClass: 'band-performance' };
+  if (score >= 7)  return { label: 'Problem Identifier',          band: 'Performance',    bandClass: 'band-performance' };
+  if (score >= 6)  return { label: 'Reliable and Productive',     band: 'Productivity',   bandClass: 'band-productivity' };
+  if (score >= 5)  return { label: 'Consistent Performer',        band: 'Productivity',   bandClass: 'band-productivity' };
+  if (score >= 4)  return { label: 'Careless and Inconsistent',   band: 'Productivity',   bandClass: 'band-productivity' };
+  if (score >= 3)  return { label: 'Motivated but Directionless', band: 'Need Attention', bandClass: 'band-need' };
+  if (score >= 2)  return { label: 'Lacks Discipline',            band: 'Need Attention', bandClass: 'band-need' };
+  return           { label: 'Not Interested',                     band: 'Need Attention', bandClass: 'band-need' };
 }

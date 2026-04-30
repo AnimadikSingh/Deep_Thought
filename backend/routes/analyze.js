@@ -1,18 +1,9 @@
-/**
- * analyze.js — Route handler for transcript analysis
- * POST /api/analyze  — run full AI analysis
- * GET  /api/health   — check Ollama connectivity
- * GET  /api/samples  — return sample transcripts for testing
- * GET  /api/rubric   — return rubric data for frontend reference
- */
-
 const express = require('express');
 const router = express.Router();
 const { analyzeTranscript, checkOllamaHealth, DEFAULT_MODEL } = require('../services/ollamaService');
 const sampleTranscripts = require('../data/sample-transcripts.json');
 const rubricData = require('../data/rubric.json');
 
-// ─── POST /api/analyze ──────────────────────────────────────────────────────
 router.post('/analyze', async (req, res) => {
   const { transcript, fellowContext, model } = req.body;
 
@@ -41,7 +32,6 @@ router.post('/analyze', async (req, res) => {
   }
 });
 
-// ─── GET /api/health ────────────────────────────────────────────────────────
 router.get('/health', async (req, res) => {
   const ollamaStatus = await checkOllamaHealth();
   return res.json({
@@ -53,9 +43,7 @@ router.get('/health', async (req, res) => {
   });
 });
 
-// ─── GET /api/samples ───────────────────────────────────────────────────────
 router.get('/samples', (req, res) => {
-  // Return transcripts with just enough metadata for the UI (not the scoring notes — intern should form own view first)
   const sanitized = sampleTranscripts.transcripts.map(t => ({
     id: t.id,
     fellowName: t.fellow.name,
@@ -63,12 +51,11 @@ router.get('/samples', (req, res) => {
     supervisorRole: t.supervisor.role,
     tenure: t.fellow.tenure,
     transcript: t.transcript,
-    expectedScoreRange: t.expectedScoreRange  // Include for validation purposes
+    expectedScoreRange: t.expectedScoreRange
   }));
   return res.json({ samples: sanitized });
 });
 
-// ─── GET /api/rubric ────────────────────────────────────────────────────────
 router.get('/rubric', (req, res) => {
   return res.json(rubricData);
 });

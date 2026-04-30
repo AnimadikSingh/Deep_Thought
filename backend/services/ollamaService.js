@@ -1,24 +1,9 @@
-/**
- * ollamaService.js
- * Handles all communication with the local Ollama API.
- * Implements structured prompt engineering + robust JSON parsing with fallback.
- *
- * Prompt improvements (v2):
- *  - Minimum 4 quotes enforced
- *  - Both positive AND negative signals required
- *  - lacksInitiative flag per evidence item
- *  - effortType (personal vs system) per evidence item
- *  - kpiStrength (strong/moderate/weak) with "weak or indirect mapping:" prefix
- *  - survivesWithoutFellow boolean per KPI
- */
-
 const fetch = require('node-fetch');
 const rubricData = require('../data/rubric.json');
 
 const OLLAMA_URL = 'http://localhost:11434/api/generate';
 const DEFAULT_MODEL = process.env.OLLAMA_MODEL || 'llama3.2';
 
-// ─── Prompt Builder ────────────────────────────────────────────────────────────
 function buildAnalysisPrompt(transcript, fellowContext) {
   const rubricLevels = rubricData.rubric.bands
     .flatMap(b => b.levels)
@@ -68,9 +53,7 @@ ${dimensions}
 BUSINESS KPIs — map Fellow's work to these only if transcript supports it:
 ${kpiList}
 
-═══════════════════════════════
-EVIDENCE EXTRACTION — MANDATORY RULES
-═══════════════════════════════
+EVIDENCE EXTRACTION — MANDATORY RULES:
 
 RULE A — MINIMUM QUOTES:
 Extract at minimum 4 verbatim quotes from the transcript. For long transcripts extract 5-6. Use the supervisor's exact words, not summaries.
@@ -98,9 +81,7 @@ Set "effortType" for each quote:
   In interpretation: if effortType is "personal", you MUST write "Stops if Fellow leaves." somewhere in that sentence.
   If effortType is "system", you MUST write "Continues without Fellow." somewhere in that sentence.
 
-═══════════════════════════════
-KPI MAPPING — MANDATORY RULES
-═══════════════════════════════
+KPI MAPPING — MANDATORY RULES:
 
 RULE E — KPI STRENGTH:
 Set "kpiStrength" for each KPI:
@@ -172,16 +153,13 @@ OUTPUT — Return EXACTLY this JSON with no text before or after:
 Return ONLY the JSON. No text before or after. No markdown.`;
 }
 
-// ─── JSON Parser with Fallback ──────────────────────────────────────────────
 function parseStructuredResponse(rawText) {
   const text = rawText.trim();
 
-  // Layer 1: Direct parse
   try {
     return { success: true, data: JSON.parse(text) };
   } catch (_) {}
 
-  // Layer 2: Strip markdown code fences
   const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (fenceMatch) {
     try {
@@ -189,7 +167,6 @@ function parseStructuredResponse(rawText) {
     } catch (_) {}
   }
 
-  // Layer 3: Find outermost JSON object
   const braceStart = text.indexOf('{');
   const braceEnd = text.lastIndexOf('}');
   if (braceStart !== -1 && braceEnd !== -1 && braceEnd > braceStart) {
@@ -198,7 +175,6 @@ function parseStructuredResponse(rawText) {
     } catch (_) {}
   }
 
-  // Layer 4: Partial failure
   return {
     success: false,
     rawText: text,
@@ -207,7 +183,6 @@ function parseStructuredResponse(rawText) {
   };
 }
 
-// ─── Validation ────────────────────────────────────────────────────────────
 function validateAndFillGaps(parsed) {
   const result = { ...parsed };
 
@@ -227,12 +202,10 @@ function validateAndFillGaps(parsed) {
   if (!Array.isArray(result.gaps)) result.gaps = [];
   if (!Array.isArray(result.followUpQuestions)) result.followUpQuestions = [];
 
-  // Clamp score
   if (result.score.value < 1 || result.score.value > 10) {
     result.score.value = Math.max(1, Math.min(10, result.score.value));
   }
 
-  // Post-process: warn if evidence balance is missing
   const signals = result.evidence.map(e => e.signal);
   const hasPositive = signals.includes('positive');
   const hasNegative = signals.includes('negative');
@@ -246,7 +219,6 @@ function validateAndFillGaps(parsed) {
   return result;
 }
 
-// ─── Main Export ───────────────────────────────────────────────────────────
 async function analyzeTranscript(transcript, fellowContext = null, model = DEFAULT_MODEL) {
   if (!transcript || transcript.trim().length < 50) {
     throw new Error('Transcript is too short. Please paste a real supervisor transcript.');
@@ -269,7 +241,7 @@ async function analyzeTranscript(transcript, fellowContext = null, model = DEFAU
           num_predict: 4096
         }
       }),
-      timeout: 180000  // 3-min timeout; v2 prompt is longer
+      timeout: 180000
     });
 
     if (!response.ok) {
