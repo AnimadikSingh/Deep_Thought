@@ -1,15 +1,16 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trinethra â€” Supervisor Feedback Analyzer | DeepThought</title>
-  <meta name="description" content="Trinethra helps DeepThought psychology interns analyze supervisor feedback transcripts using AI. Extract evidence, score Fellows, map KPIs, and identify gaps." />
+  <title>Trinethra &mdash; Supervisor Feedback Analyzer | DeepThought</title>
+  <meta name="description" content="Trinethra helps DeepThought psychology interns analyze supervisor feedback transcripts using AI." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+
   <header class="header">
     <div class="header-inner">
       <div class="brand">
@@ -24,24 +25,27 @@
         </div>
         <div class="brand-text">
           <span class="brand-name">Trinethra</span>
-          <span class="brand-sub">DeepThought Â· Fellow Assessment</span>
+          <span class="brand-sub">DeepThought &middot; Fellow Assessment</span>
         </div>
       </div>
       <div class="header-right">
         <div id="ollama-status" class="status-badge status-checking">
           <span class="status-dot"></span>
-          <span class="status-text">Checking Ollamaâ€¦</span>
+          <span class="status-text">Checking Ollama&hellip;</span>
         </div>
         <div id="model-badge" class="model-badge hidden"></div>
       </div>
     </div>
   </header>
+
   <main class="main">
+
     <section class="input-panel" id="input-section">
       <div class="panel-header">
         <h1 class="panel-title">Analyze Supervisor Feedback</h1>
         <p class="panel-subtitle">Paste a supervisor transcript below. The AI will extract evidence, score the Fellow, map KPIs, and identify gaps for your review.</p>
       </div>
+
       <div class="context-row">
         <div class="form-group">
           <label class="form-label" for="fellow-name">Fellow Name <span class="optional">(optional)</span></label>
@@ -67,6 +71,7 @@
           </select>
         </div>
       </div>
+
       <div class="transcript-area-wrapper">
         <label class="form-label" for="transcript-input">Supervisor Transcript</label>
         <div class="transcript-toolbar">
@@ -74,9 +79,9 @@
           <div class="toolbar-actions">
             <button id="clear-btn" class="btn-ghost" title="Clear transcript">Clear</button>
             <div class="dropdown">
-              <button id="sample-btn" class="btn-ghost" title="Load a sample transcript">Load Sample â–¾</button>
+              <button id="sample-btn" class="btn-ghost" title="Load a sample transcript">Load Sample &#9662;</button>
               <div id="sample-menu" class="dropdown-menu hidden">
-                <div class="dropdown-loading">Loading samplesâ€¦</div>
+                <div class="dropdown-loading">Loading samples&hellip;</div>
               </div>
             </div>
           </div>
@@ -84,15 +89,17 @@
         <textarea
           id="transcript-input"
           class="transcript-input"
-          placeholder="Paste supervisor transcript hereâ€¦&#10;&#10;Example: 'Karthik is a sincere boy. He comes on time, maintains the production tracking sheetâ€¦'"
+          placeholder="Paste supervisor transcript here&#8230;&#10;&#10;Example: 'Karthik is a sincere boy. He comes on time, maintains the production tracking sheet&#8230;'"
           spellcheck="false"
           aria-label="Supervisor transcript input"
         ></textarea>
       </div>
+
       <div class="draft-notice">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        <span><strong>AI Draft:</strong> The analysis below is a suggested first draft. Review each finding critically â€” accept, question, or override before finalizing your assessment.</span>
+        <span><strong>AI Draft:</strong> The analysis is a suggested first draft. Review each finding critically &mdash; accept, question, or override before finalizing your assessment.</span>
       </div>
+
       <button id="analyze-btn" class="btn-analyze" disabled>
         <span class="btn-icon">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -100,41 +107,45 @@
         <span class="btn-text">Run Analysis</span>
       </button>
     </section>
+
     <section id="loading-section" class="loading-section hidden">
       <div class="loading-card">
         <div class="loading-spinner"></div>
-        <p class="loading-title">Analyzing transcriptâ€¦</p>
-        <p class="loading-sub">The LLM is reading the transcript and extracting evidence. This takes 15-60 seconds depending on your model and hardware.</p>
+        <p class="loading-title">Analyzing transcript&hellip;</p>
+        <p class="loading-sub">The LLM is reading the transcript and extracting evidence. This takes 15&ndash;60 seconds depending on your model and hardware.</p>
         <div class="loading-steps">
           <div class="loading-step active" id="step-send">Sending to Ollama</div>
           <div class="loading-step" id="step-extract">Extracting evidence</div>
-          <div class="loading-step" id="step-score">Scoring & mapping KPIs</div>
+          <div class="loading-step" id="step-score">Scoring &amp; mapping KPIs</div>
           <div class="loading-step" id="step-gaps">Detecting gaps</div>
         </div>
       </div>
     </section>
+
     <section id="results-section" class="results-section hidden">
+
       <div class="results-header">
         <div class="results-title-row">
           <h2 class="results-title">Analysis Complete</h2>
           <div class="results-actions">
-            <button id="new-analysis-btn" class="btn-secondary">â† New Analysis</button>
+            <button id="new-analysis-btn" class="btn-secondary">&larr; New Analysis</button>
             <button id="copy-json-btn" class="btn-secondary">Copy JSON</button>
           </div>
         </div>
         <div id="model-used-badge" class="model-used-badge"></div>
         <div id="parse-error-banner" class="parse-error-banner hidden">
-          <strong>âš  Partial Parse:</strong> The model returned output that couldn't be fully structured. Raw output is shown at the bottom. Some sections may be empty.
+          <strong>&#9888; Partial Parse:</strong> The model returned output that couldn&rsquo;t be fully structured. Raw output is shown at the bottom. Some sections may be empty.
         </div>
       </div>
+
       <div class="result-card score-card" id="score-card">
         <div class="card-header">
-          <span class="card-icon">ðŸ“Š</span>
+          <span class="card-icon">&#128202;</span>
           <h3 class="card-title">Rubric Score</h3>
-          <span class="card-hint">AI suggested â€” review before accepting</span>
+          <span class="card-hint">AI suggested &mdash; review before accepting</span>
         </div>
         <div class="score-body">
-          <div class="score-display">
+          <div class="score-top-row">
             <div class="score-gauge-wrap">
               <svg id="score-gauge" class="score-gauge" viewBox="0 0 120 120" width="120" height="120">
                 <circle class="gauge-track" cx="60" cy="60" r="50" fill="none" stroke-width="10"/>
@@ -142,17 +153,36 @@
                   stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/>
               </svg>
               <div class="score-number-wrap">
-                <span id="score-number" class="score-number">â€“</span>
+                <span id="score-number" class="score-number">&ndash;</span>
                 <span class="score-denom">/10</span>
               </div>
             </div>
             <div class="score-meta">
-              <div class="score-label" id="score-label">â€“</div>
-              <div class="score-band-badge" id="score-band">â€“</div>
+              <div class="score-label" id="score-label">&ndash;</div>
+              <div class="score-band-badge" id="score-band">&ndash;</div>
               <div class="score-confidence" id="score-confidence"></div>
             </div>
           </div>
+
+          <div class="score-description-box" id="score-description-box" style="display:none">
+            <div class="sdb-label">What this level means</div>
+            <p class="sdb-text" id="score-description-text"></p>
+            <div class="sdb-signals" id="score-signals-list"></div>
+          </div>
+
+          <div class="score-boundary-box" id="score-boundary-box" style="display:none">
+            <div class="sbb-row">
+              <span class="sbb-tag sbb-lower" id="sbb-lower-label"></span>
+              <span class="sbb-arrow">&#8594;</span>
+              <span class="sbb-current" id="sbb-current-label"></span>
+              <span class="sbb-arrow">&#8594;</span>
+              <span class="sbb-tag sbb-higher" id="sbb-higher-label"></span>
+            </div>
+            <p class="sbb-note" id="sbb-note"></p>
+          </div>
+
           <div class="score-justification" id="score-justification"></div>
+
           <div id="bias-warnings-section" class="bias-warnings hidden">
             <div class="bias-header">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -160,18 +190,20 @@
             </div>
             <ul id="bias-warnings-list" class="bias-warnings-list"></ul>
           </div>
+
           <div class="score-override">
             <label class="form-label" for="score-override-input">Your assessment (override if needed):</label>
             <div class="override-row">
               <input type="range" id="score-override-input" min="1" max="10" step="1" class="score-slider" />
-              <span id="score-override-display" class="override-display">â€“</span>
+              <span id="score-override-display" class="override-display">&ndash;</span>
             </div>
           </div>
         </div>
       </div>
+
       <div class="result-card" id="evidence-card">
         <div class="card-header">
-          <span class="card-icon">ðŸ’¬</span>
+          <span class="card-icon">&#128172;</span>
           <h3 class="card-title">Extracted Evidence</h3>
           <span class="card-hint">Quotes from transcript with interpretation</span>
         </div>
@@ -185,51 +217,65 @@
         </div>
         <div id="evidence-list" class="evidence-list"></div>
       </div>
+
       <div class="result-card" id="kpi-card">
         <div class="card-header">
-          <span class="card-icon">ðŸŽ¯</span>
+          <span class="card-icon">&#127919;</span>
           <h3 class="card-title">KPI Mapping</h3>
-          <span class="card-hint">Which business KPIs does this Fellow's work connect to?</span>
+          <span class="card-hint">Which business KPIs does this Fellow&rsquo;s work connect to?</span>
+        </div>
+        <div class="kpi-legend">
+          <span class="kpi-legend-item"><span class="kpi-strength-badge kpi-strength-strong">Strong</span> explicit measurable outcome</span>
+          <span class="kpi-legend-item"><span class="kpi-strength-badge kpi-strength-moderate">Moderate</span> implied contribution</span>
+          <span class="kpi-legend-item"><span class="kpi-strength-badge kpi-strength-weak">Weak</span> indirect or inferred</span>
         </div>
         <div id="kpi-list" class="kpi-grid"></div>
       </div>
+
       <div class="result-card" id="gaps-card">
         <div class="card-header">
-          <span class="card-icon">ðŸ”</span>
+          <span class="card-icon">&#128269;</span>
           <h3 class="card-title">Gap Analysis</h3>
           <span class="card-hint">What did the transcript NOT cover?</span>
         </div>
         <div id="gaps-list" class="gaps-list"></div>
       </div>
+
       <div class="result-card" id="questions-card">
         <div class="card-header">
-          <span class="card-icon">â“</span>
+          <span class="card-icon">&#10067;</span>
           <h3 class="card-title">Suggested Follow-up Questions</h3>
           <span class="card-hint">Ask these in the next call to fill the gaps</span>
         </div>
         <div id="questions-list" class="questions-list"></div>
       </div>
+
       <div id="raw-output-card" class="result-card hidden">
         <div class="card-header">
-          <span class="card-icon">ðŸ“„</span>
+          <span class="card-icon">&#128196;</span>
           <h3 class="card-title">Raw Model Output</h3>
-          <span class="card-hint">The model's response could not be fully parsed</span>
+          <span class="card-hint">The model&rsquo;s response could not be fully parsed</span>
         </div>
         <pre id="raw-output-text" class="raw-output"></pre>
       </div>
+
     </section>
+
     <div id="error-banner" class="error-banner hidden">
-      <span class="error-icon">âš </span>
+      <span class="error-icon">&#9888;</span>
       <div class="error-content">
         <strong id="error-title">Error</strong>
         <span id="error-message"></span>
       </div>
-      <button id="error-dismiss" class="error-dismiss">Ã—</button>
+      <button id="error-dismiss" class="error-dismiss">&times;</button>
     </div>
+
   </main>
+
   <footer class="footer">
-    <span>Trinethra Module Â· DeepThought Internal Tool Â· Not for external distribution</span>
+    <span>Trinethra Module &middot; DeepThought Internal Tool &middot; Not for external distribution</span>
   </footer>
+
   <script src="app.js"></script>
 </body>
 </html>

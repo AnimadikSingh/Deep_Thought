@@ -231,6 +231,30 @@ function renderScore(score) {
   document.getElementById('score-confidence').textContent = `Confidence: ${score.confidence || 'medium'}`;
   document.getElementById('score-justification').textContent = score.justification || 'No justification provided.';
 
+  const descBox = document.getElementById('score-description-box');
+  const descText = document.getElementById('score-description-text');
+  const signalsList = document.getElementById('score-signals-list');
+  if (rubric.description) {
+    descText.textContent = rubric.description;
+    signalsList.innerHTML = (rubric.signals || []).map(s => `<span class="signal-chip">${escapeHtml(s)}</span>`).join('');
+    descBox.style.display = 'block';
+  } else {
+    descBox.style.display = 'none';
+  }
+
+  const boundaryBox = document.getElementById('score-boundary-box');
+  const lowerRubric = val > 1 ? getRubricLabel(val - 1) : null;
+  const higherRubric = val < 10 ? getRubricLabel(val + 1) : null;
+  if (lowerRubric || higherRubric) {
+    document.getElementById('sbb-lower-label').textContent  = lowerRubric  ? `${val - 1} – ${lowerRubric.label}`  : '';
+    document.getElementById('sbb-current-label').textContent = `${val} – ${rubric.label}`;
+    document.getElementById('sbb-higher-label').textContent = higherRubric ? `${val + 1} – ${higherRubric.label}` : '';
+    document.getElementById('sbb-note').textContent = rubric.boundaryNote || '';
+    boundaryBox.style.display = 'block';
+  } else {
+    boundaryBox.style.display = 'none';
+  }
+
   const biasSection = document.getElementById('bias-warnings-section');
   const biasList    = document.getElementById('bias-warnings-list');
   const warnings = score.biasWarnings || [];
@@ -296,6 +320,17 @@ function filterEvidence(filter) {
   });
 }
 
+const KPI_DESCRIPTIONS = {
+  lead_generation: 'New potential customers identified and contacted',
+  lead_conversion: 'Percentage of leads that become paying customers',
+  upselling:       'Selling more to existing customers',
+  cross_selling:   'Selling additional products to existing customers',
+  nps:             'Customer satisfaction and likelihood to recommend',
+  pat:             'Profit After Tax — bottom-line profitability',
+  tat:             'Turnaround Time — process completion speed',
+  quality:         'Defect rates, rejection rates, customer complaints'
+};
+
 function renderKpis(kpis) {
   const grid = document.getElementById('kpi-list');
   if (!kpis.length) {
@@ -307,15 +342,17 @@ function renderKpis(kpis) {
     const strength = (k.kpiStrength || 'moderate').toLowerCase();
     const survives = k.survivesWithoutFellow === true;
     const isWeak   = strength === 'weak';
+    const kpiDesc  = KPI_DESCRIPTIONS[k.kpiId] || '';
     return `
       <div class="kpi-item ${isWeak ? 'kpi-item-weak' : ''}">
         <div class="kpi-header">
           <span class="kpi-name">${escapeHtml(k.kpi || k.kpiId || 'KPI')}</span>
-          <span class="kpi-type-badge kpi-type-${type}">${type === 'system' ? '✓ System' : '~ Personal'}</span>
+          <span class="kpi-type-badge kpi-type-${type}">${type === 'system' ? '&#10003; System' : '~ Personal'}</span>
         </div>
+        ${kpiDesc ? `<p class="kpi-def">${escapeHtml(kpiDesc)}</p>` : ''}
         <div class="kpi-badges">
           <span class="kpi-strength-badge kpi-strength-${strength}">${capitalise(strength)} signal</span>
-          <span class="kpi-survive-badge ${survives ? 'survive-yes' : 'survive-no'}">${survives ? '✓ Survives Fellow' : '✗ Stops with Fellow'}</span>
+          <span class="kpi-survive-badge ${survives ? 'survive-yes' : 'survive-no'}">${survives ? '&#10003; Survives Fellow' : '&#10007; Stops with Fellow'}</span>
         </div>
         <p class="kpi-evidence">${escapeHtml(k.evidence || '')}</p>
         ${k.note ? `<p class="kpi-note">${escapeHtml(k.note)}</p>` : ''}
@@ -424,14 +461,17 @@ function formatDimension(dim) {
 }
 
 function getRubricLabel(score) {
-  if (score >= 10) return { label: 'Exceptional Performer',       band: 'Performance',    bandClass: 'band-performance' };
-  if (score >= 9)  return { label: 'Innovative and Experimental', band: 'Performance',    bandClass: 'band-performance' };
-  if (score >= 8)  return { label: 'Problem Solver',              band: 'Performance',    bandClass: 'band-performance' };
-  if (score >= 7)  return { label: 'Problem Identifier',          band: 'Performance',    bandClass: 'band-performance' };
-  if (score >= 6)  return { label: 'Reliable and Productive',     band: 'Productivity',   bandClass: 'band-productivity' };
-  if (score >= 5)  return { label: 'Consistent Performer',        band: 'Productivity',   bandClass: 'band-productivity' };
-  if (score >= 4)  return { label: 'Careless and Inconsistent',   band: 'Productivity',   bandClass: 'band-productivity' };
-  if (score >= 3)  return { label: 'Motivated but Directionless', band: 'Need Attention', bandClass: 'band-need' };
-  if (score >= 2)  return { label: 'Lacks Discipline',            band: 'Need Attention', bandClass: 'band-need' };
-  return           { label: 'Not Interested',                     band: 'Need Attention', bandClass: 'band-need' };
+  const levels = [
+    { min:10, label:'Exceptional Performer',       band:'Performance',    bandClass:'band-performance',  description:'Excels in identifying, solving, and executing solutions flawlessly. Delivers extraordinary results that others can learn from.',  signals:['Flawless execution','Others learn from their work','Creates replicable systems','Organizational impact'],                         boundaryNote:'' },
+    { min: 9, label:'Innovative and Experimental', band:'Performance',    bandClass:'band-performance',  description:'Actively solves problems, experiments with solutions, and builds models or MVPs to address challenges.',                          signals:['Tests multiple approaches','Iterates on solutions','Builds new tools','Creates things that did not exist'],                           boundaryNote:'Score 9 vs 10: At 9 the Fellow is building and experimenting. At 10 their work becomes a model others replicate.' },
+    { min: 8, label:'Problem Solver',              band:'Performance',    bandClass:'band-performance',  description:'Identifies problems and proactively suggests creative and practical solutions — builds fixes, not just reports.',                 signals:['Builds solutions not just reports','Proposes and implements fixes','Creates tools or processes'],                                    boundaryNote:'Score 7 vs 8: At 7 the Fellow spots the problem. At 8 they build the solution.' },
+    { min: 7, label:'Problem Identifier',          band:'Performance',    bandClass:'band-performance',  description:'Productively identifies problem areas or challenges that need attention — expands scope beyond assigned tasks.',                  signals:['Spots patterns','Flags issues proactively','Notices what others miss','Expands scope beyond assignments'],                          boundaryNote:'Score 6 vs 7: At 6 the Fellow executes tasks defined by others. At 7 they independently identify problems the supervisor did not ask about.' },
+    { min: 6, label:'Reliable and Productive',     band:'Productivity',   bandClass:'band-productivity', description:'Completes all assigned tasks efficiently and shows high reliability. High trust from supervisor — give task and forget.',          signals:['High trust from supervisor','Give task and forget','Efficient execution','No follow-up needed'],                                    boundaryNote:'Score 6 vs 7: At 6 the Fellow takes initiative within assigned scope. At 7 they expand the scope themselves.' },
+    { min: 5, label:'Consistent Performer',        band:'Productivity',   bandClass:'band-productivity', description:'Meets required standards, serious about work, shows consistent productivity — but does not exceed the scope given.',              signals:['Reliable','Does what is asked','Meets standards','Does not exceed scope'],                                                          boundaryNote:'Score 5 vs 6: At 5 the Fellow is consistent. At 6 the supervisor gives tasks and forgets about them entirely.' },
+    { min: 4, label:'Careless and Inconsistent',   band:'Productivity',   bandClass:'band-productivity', description:'Moderately productive but careless — output quality varies. Needs better discipline to improve.',                               signals:['Inconsistent quality','Sometimes good sometimes sloppy','Produces output but unreliable'],                                          boundaryNote:'Score 4 vs 5: At 4 the Fellow produces output but it is unreliable. At 5 they consistently meet standards.' },
+    { min: 3, label:'Motivated but Directionless', band:'Need Attention', bandClass:'band-need',         description:'Highly motivated but does not know where or how to focus efforts. Energy without direction.',                                   signals:['Enthusiastic but unfocused','Wants to help but does not know how','Energy without direction'],                                      boundaryNote:'Score 3 vs 4: At 3 the Fellow has motivation but no output. At 4 they produce output, however inconsistently.' },
+    { min: 2, label:'Lacks Discipline',            band:'Need Attention', bandClass:'band-need',         description:'Works only when instructed by a manager. Lacks self-initiative entirely.',                                                     signals:['Waits for instructions','No self-direction','Does minimum when told'],                                                              boundaryNote:'' },
+    { min: 1, label:'Not Interested',              band:'Need Attention', bandClass:'band-need',         description:'Shows no interest in work or tasks. Disengaged, does not attempt work, no visible effort.',                                   signals:['Disengaged','Does not attempt work','No visible effort'],                                                                           boundaryNote:'' }
+  ];
+  return levels.find(l => score >= l.min) || levels[levels.length - 1];
 }
