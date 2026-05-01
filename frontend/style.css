@@ -101,6 +101,7 @@ body { font-family: var(--font); background: var(--bg-base); color: var(--text-p
 .loading-step { font-size: 12px; color: var(--text-muted); padding: 6px 12px; border-radius: var(--radius-sm); border-left: 2px solid var(--border); transition: all 0.3s ease; }
 .loading-step.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-dim); }
 .loading-step.done { color: var(--positive); border-left-color: var(--positive); }
+.loading-elapsed { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); animation: pulse-dot 1.8s ease infinite; }
 .results-section { display: flex; flex-direction: column; gap: 20px; }
 .results-header { display: flex; flex-direction: column; gap: 10px; }
 .results-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }

@@ -227,6 +227,10 @@ async function analyzeTranscript(transcript, fellowContext = null, model = DEFAU
   const prompt = buildAnalysisPrompt(transcript, fellowContext);
 
   let ollamaResponse;
+  const controller = new AbortController();
+  const timeoutMs = 300000;
+  const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
     const response = await fetch(OLLAMA_URL, {
       method: 'POST',
@@ -241,7 +245,7 @@ async function analyzeTranscript(transcript, fellowContext = null, model = DEFAU
           num_predict: 4096
         }
       }),
-      timeout: 180000
+      signal: controller.signal
     });
 
     if (!response.ok) {
@@ -251,10 +255,15 @@ async function analyzeTranscript(transcript, fellowContext = null, model = DEFAU
 
     ollamaResponse = await response.json();
   } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`Ollama timed out after ${timeoutMs / 1000}s. The model is still loading or the transcript is too long. Try again in a moment.`);
+    }
     if (err.code === 'ECONNREFUSED') {
       throw new Error('Cannot connect to Ollama. Make sure Ollama is running: run "ollama serve" or start the Ollama desktop app.');
     }
     throw err;
+  } finally {
+    clearTimeout(timeoutHandle);
   }
 
   const rawText = ollamaResponse.response || '';

@@ -11,6 +11,7 @@ const ollamaStatus    = document.getElementById('ollama-status');
 const modelBadge      = document.getElementById('model-badge');
 const inputSection    = document.getElementById('input-section');
 const loadingSection  = document.getElementById('loading-section');
+let elapsedTimer      = null;
 const resultsSection  = document.getElementById('results-section');
 const errorBanner     = document.getElementById('error-banner');
 const errorMessage    = document.getElementById('error-message');
@@ -160,7 +161,7 @@ async function runAnalysis() {
   showLoading();
 
   const steps = ['step-send', 'step-extract', 'step-score', 'step-gaps'];
-  const stepIntervals = [0, 4000, 10000, 18000];
+  const stepIntervals = [0, 15000, 45000, 90000];
   const timers = steps.map((id, i) =>
     setTimeout(() => {
       steps.forEach((s, j) => {
@@ -172,6 +173,14 @@ async function runAnalysis() {
     }, stepIntervals[i])
   );
 
+  const startTime = Date.now();
+  const elapsedEl = document.getElementById('loading-elapsed');
+  if (elapsedEl) elapsedEl.textContent = 'Elapsed: 0s';
+  elapsedTimer = setInterval(() => {
+    const secs = Math.floor((Date.now() - startTime) / 1000);
+    if (elapsedEl) elapsedEl.textContent = `Elapsed: ${secs}s — llama3.2 may take 1–3 min on CPU`;
+  }, 1000);
+
   try {
     const res = await fetch(`${API_BASE}/analyze`, {
       method: 'POST',
@@ -180,6 +189,7 @@ async function runAnalysis() {
     });
 
     timers.forEach(t => clearTimeout(t));
+    clearInterval(elapsedTimer);
 
     if (!res.ok) {
       const err = await res.json();
@@ -191,6 +201,7 @@ async function runAnalysis() {
     renderResults(lastResult);
   } catch (err) {
     timers.forEach(t => clearTimeout(t));
+    clearInterval(elapsedTimer);
     showError('Analysis Failed', err.message || 'Unexpected error. Check console.');
     showInputPanel();
   }
@@ -405,6 +416,9 @@ function showLoading() {
   ['step-send','step-extract','step-score','step-gaps'].forEach((id, i) => {
     document.getElementById(id).className = i === 0 ? 'loading-step active' : 'loading-step';
   });
+  const elapsedEl = document.getElementById('loading-elapsed');
+  if (elapsedEl) elapsedEl.textContent = 'Elapsed: 0s';
+  clearInterval(elapsedTimer);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

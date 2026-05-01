@@ -112,13 +112,14 @@
       <div class="loading-card">
         <div class="loading-spinner"></div>
         <p class="loading-title">Analyzing transcript&hellip;</p>
-        <p class="loading-sub">The LLM is reading the transcript and extracting evidence. This takes 15&ndash;60 seconds depending on your model and hardware.</p>
+        <p class="loading-sub">The LLM is reading the transcript and extracting evidence. llama3.2 on CPU typically takes <strong>1&ndash;3 minutes</strong> &mdash; please wait, do not close the tab.</p>
         <div class="loading-steps">
           <div class="loading-step active" id="step-send">Sending to Ollama</div>
           <div class="loading-step" id="step-extract">Extracting evidence</div>
           <div class="loading-step" id="step-score">Scoring &amp; mapping KPIs</div>
           <div class="loading-step" id="step-gaps">Detecting gaps</div>
         </div>
+        <p id="loading-elapsed" class="loading-elapsed">Elapsed: 0s</p>
       </div>
     </section>
 
